@@ -71,12 +71,13 @@ class ScreenshotCapture(private val context: Context) {
         val surface = imageReader?.surface ?: return null
         
         try {
+            val reader = imageReader ?: return null
             mediaProjection?.createVirtualDisplay(
                 "Screenshot",
-                surface.width,
-                surface.height,
-                surface.allocation,
-                surface.allocation,
+                reader.width,
+                reader.height,
+                android.util.DisplayMetrics.DENSITY_DEFAULT,
+                android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 surface,
                 null,
                 handler

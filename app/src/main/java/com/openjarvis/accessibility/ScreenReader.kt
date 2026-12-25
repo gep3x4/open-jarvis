@@ -1,12 +1,14 @@
 package com.openjarvis.accessibility
 
+import android.content.Context
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.ArrayDeque
 
-class ScreenReader(private val service: JarvisAccessibilityService) {
+class ScreenReader(private val context: Context) {
 
     fun extractAllText(): String {
-        val rootNode = service.rootInActiveWindow ?: return ""
+        val service = context as? JarvisAccessibilityService ?: JarvisAccessibilityService.instance
+        val rootNode = service?.rootInActiveWindow ?: return ""
         val builder = StringBuilder()
         extractTextRecursive(rootNode, builder)
         rootNode.recycle()
