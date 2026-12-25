@@ -2,12 +2,20 @@ name: Build Open Jarvis APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional tag to publish a GitHub Release with the APK (e.g. v1.0.0)'
+        required: false
+        default: ''
   push:
     paths:
       - 'app/**'
       - '*.gradle'
       - 'settings.gradle'
       - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -50,3 +58,15 @@ jobs:
           name: open-jarvis-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "open-jarvis-${{ inputs.release_tag }}-debug.apk"
+          gh release create "${{ inputs.release_tag }}" \
+            --target "${{ github.ref_name }}" \
+            --title "Open Jarvis ${{ inputs.release_tag }} (Debug APK)" \
+            --notes "Debug APK built by GitHub Actions run #${{ github.run_id }}." \
+            "open-jarvis-${{ inputs.release_tag }}-debug.apk"
