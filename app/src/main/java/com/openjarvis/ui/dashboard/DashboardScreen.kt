@@ -90,7 +90,7 @@ fun DashboardScreen(
         ) {
             Spacer(modifier = Modifier.height(56.dp))
             
-            HeroSection(isSystemActive = isSystemActive)
+            HeroSection(isSystemActive = isSystemActive, onStartOverlay = onStartOverlay)
             
             Spacer(modifier = Modifier.height(16.dp))
             
@@ -146,7 +146,7 @@ private fun OrbBackground() {
 }
 
 @Composable
-private fun HeroSection(isSystemActive: Boolean) {
+private fun HeroSection(isSystemActive: Boolean, onStartOverlay: () -> Unit) {
     Column {
         Surface(
             shape = RoundedCornerShape(999.dp),
@@ -204,12 +204,33 @@ private fun HeroSection(isSystemActive: Boolean) {
         
         Spacer(modifier = Modifier.height(16.dp))
         
-        StatusBadge(isActive = isSystemActive)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StatusBadge(isActive = isSystemActive, onClick = onStartOverlay)
+
+            Button(
+                onClick = onStartOverlay,
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Violet),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Launch Overlay",
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight(600),
+                        color = Color.White
+                    )
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun StatusBadge(isActive: Boolean) {
+private fun StatusBadge(isActive: Boolean, onClick: () -> Unit) {
     val infiniteTransition = rememberInfiniteTransition(label = "badge")
     
     val dotScale by infiniteTransition.animateFloat(
@@ -241,7 +262,8 @@ private fun StatusBadge(isActive: Boolean) {
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = bgColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor)
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+        modifier = Modifier.clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

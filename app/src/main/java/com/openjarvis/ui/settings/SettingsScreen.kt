@@ -32,20 +32,27 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.SolidColor
 import com.openjarvis.llm.UniversalAdapter
 import com.openjarvis.ui.theme.VoidColor
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onSaveProvider: (String, String, String, String) -> Unit,
+    initialProvider: String = "Groq",
+    initialBaseUrl: String = "",
+    initialApiKey: String = "",
+    initialModel: String = UniversalAdapter.getDefaultModel("Groq"),
+    onTestConnection: (suspend (String, String, String, String) -> Result<Long>)? = null,
     modifier: Modifier = Modifier
 ) {
-    var selectedProvider by remember { mutableStateOf("Groq") }
-    var baseUrl by remember { mutableStateOf("") }
-    var apiKey by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("llama-3.1-70b-versatile") }
-    var showBaseUrlField by remember { mutableStateOf(false) }
+    var selectedProvider by remember { mutableStateOf(initialProvider) }
+    var baseUrl by remember { mutableStateOf(initialBaseUrl) }
+    var apiKey by remember { mutableStateOf(initialApiKey) }
+    var model by remember { mutableStateOf(initialModel) }
+    var showBaseUrlField by remember { mutableStateOf(initialProvider == "Custom" || initialProvider == "Ollama (Local)") }
     var showProvidersDropdown by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
     var lastSaved by remember { mutableStateOf(0L) }
@@ -56,7 +63,10 @@ fun SettingsScreen(
     var sttMode by remember { mutableStateOf("Push to Talk") }
     
     LaunchedEffect(selectedProvider) {
-        showBaseUrlField = selectedProvider == "Custom"
+        showBaseUrlField = selectedProvider == "Custom" || selectedProvider == "Ollama (Local)"
+        if (selectedProvider == "Ollama (Local)" && baseUrl.isBlank()) {
+            baseUrl = "http://localhost:11434"
+        }
     }
     
     val scrollState = rememberScrollState()
@@ -89,7 +99,9 @@ fun SettingsScreen(
                     onToggle = { showProvidersDropdown = !showProvidersDropdown },
                     onSelect = { provider ->
                         selectedProvider = provider
+                        model = UniversalAdapter.getDefaultModel(provider)
                         showProvidersDropdown = false
+                        savedVisible = false
                     }
                 )
                 
@@ -97,27 +109,35 @@ fun SettingsScreen(
                 
                 FloatingLabelTextField(
                     value = baseUrl,
-                    onValueChange = { baseUrl = it },
+                    onValueChange = { baseUrl = it; savedVisible = false },
                     label = "Base URL",
                     isFocused = showBaseUrlField,
                     visible = showBaseUrlField
                 )
                 
+                if (showBaseUrlField) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+                
                 FloatingLabelTextField(
                     value = apiKey,
-                    onValueChange = { apiKey = it },
+                    onValueChange = { apiKey = it; savedVisible = false },
                     label = "API Key",
                     isFocused = false,
                     isPassword = !showPassword,
                     onTogglePassword = { showPassword = !showPassword }
                 )
                 
+                Spacer(modifier = Modifier.height(12.dp))
+                
                 FloatingLabelTextField(
                     value = model,
-                    onValueChange = { model = it },
+                    onValueChange = { model = it; savedVisible = false },
                     label = "Model",
                     isFocused = false
                 )
+                
+                Spacer(modifier = Modifier.height(8.dp))
                 
                 Text(
                     text = "Works with any OpenAI-compatible API",
@@ -129,9 +149,25 @@ fun SettingsScreen(
                     )
                 )
                 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Button(
+                    onClick = {
+                        onSaveProvider(selectedProvider, baseUrl, apiKey, model)
+                        lastSaved = System.currentTimeMillis()
+                        savedVisible = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Violet)
+                ) {
+                    Text(if (savedVisible) "Saved ✓" else "Save API Settings")
+                }
+                
+                Spacer(modifier = Modifier.height(10.dp))
                 
                 TestConnectionButton(
+                    selectedProvider = selectedProvider,
                     apiKey = apiKey,
                     baseUrl = baseUrl,
                     model = model,
@@ -139,7 +175,8 @@ fun SettingsScreen(
                         onSaveProvider(name, url, key, mdl)
                         lastSaved = System.currentTimeMillis()
                         savedVisible = true
-                    }
+                    },
+                    onTestConnection = onTestConnection
                 )
                 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -539,17 +576,22 @@ fun FloatingLabelTextField(
         color = VoidColor.Void900,
         border = BorderStroke(1.dp, borderColor)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
             Text(
                 text = label,
                 style = TextStyle(
                     fontFamily = FontFamily.Default,
                     fontWeight = FontWeight(400),
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     color = VoidColor.TextSecondary
                 ),
                 modifier = Modifier.graphicsLayer {
-                    translationY = labelOffset.dp.toPx()
+                    translationY = if (value.isNotEmpty() || isFocused) -14.dp.toPx() else 0f
                     scaleX = labelScale
                     scaleY = labelScale
                 }
@@ -558,9 +600,11 @@ fun FloatingLabelTextField(
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
+                singleLine = true,
+                cursorBrush = SolidColor(VoidColor.Violet),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp, start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    .padding(top = 14.dp, end = if (onTogglePassword != null) 44.dp else 0.dp),
                 textStyle = TextStyle(
                     fontFamily = FontFamily.Default,
                     fontWeight = FontWeight(400),
@@ -570,18 +614,36 @@ fun FloatingLabelTextField(
                 visualTransformation = if (isPassword) 
                     PasswordVisualTransformation() else VisualTransformation.None
             )
+
+            if (onTogglePassword != null) {
+                Text(
+                    text = if (isPassword) "Show" else "Hide",
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight(500),
+                        color = VoidColor.Violet
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .clickable { onTogglePassword() }
+                        .padding(4.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun TestConnectionButton(
+    selectedProvider: String,
     apiKey: String,
     baseUrl: String,
     model: String,
-    onSave: (String, String, String, String) -> Unit
+    onSave: (String, String, String, String) -> Unit,
+    onTestConnection: (suspend (String, String, String, String) -> Result<Long>)? = null
 ) {
     var testState by remember { mutableStateOf<TestState>(TestState.Idle) }
+    val scope = rememberCoroutineScope()
     
     val borderColor by animateColorAsState(
         targetValue = when (testState) {
@@ -603,8 +665,19 @@ private fun TestConnectionButton(
     
     OutlinedButton(
         onClick = {
-            onSave("Groq", baseUrl, apiKey, model)
-            testState = TestState.Success(150)
+            onSave(selectedProvider, baseUrl, apiKey, model)
+            if (onTestConnection != null) {
+                testState = TestState.Loading
+                scope.launch {
+                    val result = onTestConnection(selectedProvider, baseUrl, apiKey, model)
+                    testState = result.fold(
+                        onSuccess = { ms -> TestState.Success(ms) },
+                        onFailure = { e -> TestState.Error(e.message ?: "Connection failed") }
+                    )
+                }
+            } else {
+                testState = TestState.Success(0)
+            }
         },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -614,7 +687,7 @@ private fun TestConnectionButton(
         )
     ) {
         when (val state = testState) {
-            is TestState.Idle -> Text("Test Connection")
+            is TestState.Idle -> Text("Save & Test Connection")
             is TestState.Loading -> CircularProgressIndicator(
                 modifier = Modifier.size(16.dp),
                 strokeWidth = 2.dp,
@@ -626,7 +699,7 @@ private fun TestConnectionButton(
                 Text("Connected — ${state.ms}ms")
             }
             is TestState.Error -> {
-                Text("Failed — check key")
+                Text("Failed: ${state.message.take(40)}")
             }
         }
     }

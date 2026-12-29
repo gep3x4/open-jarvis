@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
     
     private lateinit var graphifyRepo: GraphifyRepository
     private lateinit var agentCore: AgentCore
+    private var accessibilityEnabledState = mutableStateOf(false)
+    private var overlayEnabledState = mutableStateOf(false)
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +41,7 @@ class MainActivity : ComponentActivity() {
         
         graphifyRepo = GraphifyRepository(this)
         agentCore = AgentCore(this)
+        refreshPermissions()
         
         setContent {
             OpenJarvisTheme {
@@ -49,8 +52,8 @@ class MainActivity : ComponentActivity() {
                     recentTasks = graphifyRepo.getRecentTasks(10)
                 }
                 
-                val accessibilityEnabled = isAccessibilityServiceEnabled()
-                val overlayEnabled = Settings.canDrawOverlays(this)
+                val accessibilityEnabled by accessibilityEnabledState
+                val overlayEnabled by overlayEnabledState
                 
                 val agentState by agentCore.state.collectAsState()
                 
@@ -71,6 +74,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshPermissions()
+    }
+
+    private fun refreshPermissions() {
+        accessibilityEnabledState.value = isAccessibilityServiceEnabled()
+        overlayEnabledState.value = Settings.canDrawOverlays(this)
     }
     
     private fun isAccessibilityServiceEnabled(): Boolean {
@@ -93,8 +106,8 @@ class MainActivity : ComponentActivity() {
     }
     
     private fun startOverlayService() {
-        startService(Intent(this, OverlayService::class.java))
-        Toast.makeText(this, "Jarvis is active", Toast.LENGTH_SHORT).show()
+        OverlayService.start(this)
+        Toast.makeText(this, "Jarvis overlay started", Toast.LENGTH_SHORT).show()
     }
     
     private fun openSettings() {
